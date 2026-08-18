@@ -8,6 +8,8 @@
 
 <img width="1915" height="1074" alt="image" src="https://github.com/user-attachments/assets/e0ab77d2-5a18-4c2b-a741-2483cd8984d6" />
 
+<img width="1914" height="1069" alt="image" src="https://github.com/user-attachments/assets/b1ee2ab7-8833-489a-b749-3e0899605e4d" />
+
 
 ## Complete Setup Guide (No coding knowledge needed)
 
