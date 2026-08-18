@@ -4,6 +4,10 @@
 
 <img width="1919" height="1072" alt="image" src="https://github.com/user-attachments/assets/d6f2507a-8cd2-470c-b9d2-e99be1b83529" />
 
+<img width="1919" height="1073" alt="image" src="https://github.com/user-attachments/assets/19571ba6-af49-4843-95ba-8262e38c435c" />
+
+<img width="1915" height="1074" alt="image" src="https://github.com/user-attachments/assets/e0ab77d2-5a18-4c2b-a741-2483cd8984d6" />
+
 
 ## Complete Setup Guide (No coding knowledge needed)
 
