@@ -1,4 +1,10 @@
 # SOCIALIZE — AI-Powered Event Recommendation Platform
+
+<img width="1912" height="1199" alt="image" src="https://github.com/user-attachments/assets/a6afa3d7-1cf9-4229-83d3-3eeab6043195" />
+
+<img width="1919" height="1072" alt="image" src="https://github.com/user-attachments/assets/d6f2507a-8cd2-470c-b9d2-e99be1b83529" />
+
+
 ## Complete Setup Guide (No coding knowledge needed)
 
 ---
