@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Event Details — Socialize</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family:'Poppins',sans-serif; background:#f8fafc; }
+    #detail-map { height: 250px; border-radius: 12px; overflow:hidden; }
+    .info-chip { display:inline-flex; align-items:center; gap:6px; background:#f3f4f6; border-radius:999px; padding:6px 14px; font-size:0.8rem; font-weight:600; color:#374151; }
+  </style>
+</head>
+<body class="min-h-screen text-gray-800">
+
+  <header class="bg-white shadow-sm sticky top-0 z-50">
+    <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+      <a href="/" class="flex items-center gap-2">
+        <div class="w-9 h-9 bg-indigo-600 rounded-full flex items-center justify-center">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="white" stroke-width="2" class="w-5 h-5" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        </div>
+        <span class="font-bold text-lg tracking-wide text-gray-900">SOCIALIZE</span>
+      </a>
+      <button onclick="history.back()" class="text-sm text-gray-500 hover:text-indigo-600 font-medium transition">← Back</button>
+      <div id="auth-nav" class="flex items-center gap-3"></div>
+    </div>
+  </header>
+
+  <!-- Loading state -->
+  <div id="loading-state" class="max-w-3xl mx-auto px-6 py-16 text-center text-gray-400 animate-pulse">
+    <div class="text-4xl mb-4">⏳</div>Loading event…
+  </div>
+
+  <!-- Error state -->
+  <div id="error-state" class="hidden max-w-3xl mx-auto px-6 py-16 text-center">
+    <div class="text-5xl mb-4">😕</div>
+    <h2 class="text-xl font-bold text-gray-700">Event not found</h2>
+    <a href="/main.html" class="inline-block mt-4 bg-indigo-600 text-white py-2 px-6 rounded-xl font-semibold text-sm hover:bg-indigo-700 transition">Browse Events</a>
+  </div>
+
+  <!-- Main content -->
+  <div id="main-content" class="hidden max-w-3xl mx-auto px-6 py-8 pb-16">
+
+    <!-- Cover image -->
+    <div class="relative rounded-3xl overflow-hidden shadow-xl mb-6">
+      <img id="ev-img" src="" alt="" class="w-full h-64 md:h-80 object-cover">
+      <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
+      <div class="absolute bottom-5 left-5 right-5 flex items-end justify-between">
+        <div>
+          <div id="ev-category-badge" class="bg-white/20 backdrop-blur-sm text-white text-xs font-bold px-3 py-1 rounded-full border border-white/30 mb-2 inline-block"></div>
+          <h1 id="ev-name" class="text-2xl md:text-3xl font-extrabold text-white leading-tight"></h1>
+          <p id="ev-org" class="text-white/80 text-sm mt-1 font-medium"></p>
+        </div>
+        <div id="ev-price-badge" class="text-white font-extrabold text-xl bg-emerald-500 px-4 py-2 rounded-2xl shadow-lg"></div>
+      </div>
+    </div>
+
+    <!-- Info chips row -->
+    <div class="flex flex-wrap gap-2 mb-6">
+      <span class="info-chip" id="ev-date">📅 —</span>
+      <span class="info-chip" id="ev-location">📍 —</span>
+      <span class="info-chip" id="ev-audience">🎯 —</span>
+      <span class="info-chip" id="ev-attendees">👥 —</span>
+      <span class="info-chip" id="ev-food" class="hidden">🍕 Food available</span>
+    </div>
+
+    <!-- BOOK BUTTON (sticky on mobile) -->
+    <div id="book-section" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 mb-6">
+      <div id="book-logged-out" class="hidden text-center">
+        <p class="text-gray-500 text-sm mb-3">Log in to book your free ticket instantly.</p>
+        <a href="/login.html" class="inline-block bg-indigo-600 text-white font-bold py-3 px-8 rounded-xl hover:bg-indigo-700 transition shadow-md text-sm">Login to Book →</a>
+      </div>
+      <div id="book-already" class="hidden text-center">
+        <div class="text-2xl mb-2">✅</div>
+        <p class="font-bold text-gray-900 mb-1">You're going!</p>
+        <p class="text-gray-500 text-sm mb-3">Your ticket is confirmed.</p>
+        <a id="view-ticket-btn" href="#" class="inline-block bg-emerald-600 text-white font-bold py-3 px-8 rounded-xl hover:bg-emerald-700 transition shadow-md text-sm">📲 View My QR Ticket</a>
+      </div>
+      <div id="book-available">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <p class="font-bold text-gray-900">Claim Your Ticket</p>
+            <p class="text-gray-500 text-xs mt-0.5">Instant confirmation · QR code generated on booking</p>
+          </div>
+          <div id="ev-price-large" class="text-2xl font-extrabold text-indigo-600"></div>
+        </div>
+        <button id="bookBtn" onclick="bookTicket()"
+          class="w-full bg-indigo-600 text-white font-bold py-3.5 rounded-xl hover:bg-indigo-700 focus:ring-4 focus:ring-indigo-300 transition shadow-md text-base">
+          🎫 Book Free Ticket
+        </button>
+        <p id="capacity-note" class="text-xs text-gray-400 text-center mt-2"></p>
+      </div>
+    </div>
+
+    <!-- Description -->
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-6">
+      <h2 class="font-bold text-gray-900 text-lg mb-3">About this Event</h2>
+      <p id="ev-desc" class="text-gray-600 leading-relaxed text-sm whitespace-pre-line"></p>
+    </div>
+
+    <!-- Tags -->
+    <div id="tags-section" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-6 hidden">
+      <h2 class="font-bold text-gray-900 mb-3">Topics</h2>
+      <div id="ev-tags" class="flex flex-wrap gap-2"></div>
+    </div>
+
+    <!-- Map -->
+    <div id="map-section" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-6 hidden">
+      <h2 class="font-bold text-gray-900 mb-3">📍 Event Location</h2>
+      <div id="detail-map"></div>
+      <p id="ev-location-text" class="text-gray-500 text-sm mt-3"></p>
+    </div>
+
+    <!-- Organiser -->
+    <div class="bg-indigo-50 rounded-2xl border border-indigo-100 p-5">
+      <h2 class="font-bold text-gray-900 mb-2">Organised by</h2>
+      <div class="flex items-center gap-3">
+        <div id="org-avatar" class="w-12 h-12 bg-indigo-600 rounded-full flex items-center justify-center text-white font-bold text-xl"></div>
+        <div>
+          <p id="org-name" class="font-bold text-gray-900"></p>
+          <p class="text-gray-500 text-xs">Event organiser on Socialize</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script src="/js/api.js"></script>
+  <script>
+    let eventId = null;
+    let detailMap = null;
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      API.buildNav('auth-nav');
+      const params = new URLSearchParams(window.location.search);
+      eventId = params.get('id');
+      if (!eventId) { showError(); return; }
+      await loadEvent();
+    });
+
+    async function loadEvent() {
+      const res = await API.get(`/events/${eventId}`);
+      if (!res?.success || !res.event) { showError(); return; }
+      renderEvent(res.event);
+      await checkTicketStatus();
+    }
+
+    function renderEvent(ev) {
+      document.title = `${ev.name} — Socialize`;
+
+      document.getElementById('ev-img').src     = ev.img || 'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?w=800&auto=format&fit=crop&q=60';
+      document.getElementById('ev-img').onerror = function(){ this.src='https://images.unsplash.com/photo-1511795409834-ef04bbd61622?w=800&auto=format&fit=crop&q=60'; };
+      document.getElementById('ev-name').textContent = ev.name;
+      document.getElementById('ev-org').textContent  = `By ${ev.org}`;
+      document.getElementById('ev-category-badge').textContent = `${API.categoryEmoji(ev.category)} ${ev.category}`;
+
+      const priceEl  = document.getElementById('ev-price-badge');
+      const priceLg  = document.getElementById('ev-price-large');
+      priceEl.textContent = ev.price;
+      priceEl.className = `text-white font-extrabold text-xl ${ev.price==='Free'?'bg-emerald-500':'bg-amber-500'} px-4 py-2 rounded-2xl shadow-lg`;
+      priceLg.textContent = ev.price;
+
+      document.getElementById('ev-date').textContent       = `📅 ${API.formatDate(ev.datetime)}`;
+      document.getElementById('ev-location').textContent   = `📍 ${ev.location}`;
+      document.getElementById('ev-audience').textContent   = `🎯 ${ev.targetAudience || 'Everyone'}`;
+
+      const bookBtn = document.getElementById('bookBtn');
+      bookBtn.textContent = ev.price === 'Free' ? '🎫 Book Free Ticket' : `🎫 Reserve Spot (${ev.price})`;
+
+      document.getElementById('ev-desc').textContent = ev.description;
+
+      // Attendees
+      document.getElementById('ev-attendees').textContent =
+        ev.maxAttendees > 0 ? `👥 Max ${ev.maxAttendees} attendees` : '👥 Open to all';
+
+      if (ev.maxAttendees > 0) {
+        document.getElementById('capacity-note').textContent = `Limited seats — ${ev.maxAttendees} max attendees`;
+      }
+
+      // Food
+      if (ev.foodAvailable) {
+        const f = document.getElementById('ev-food');
+        f.textContent = '🍕 Food available';
+        f.classList.remove('hidden');
+      }
+
+      // Tags
+      if (ev.tags && ev.tags.length > 0) {
+        const sec = document.getElementById('tags-section');
+        const container = document.getElementById('ev-tags');
+        ev.tags.forEach(tag => {
+          container.innerHTML += `<span class="bg-indigo-100 text-indigo-700 text-xs font-semibold px-3 py-1 rounded-full">${tag}</span>`;
+        });
+        sec.classList.remove('hidden');
+      }
+
+      // Map
+      if (ev.lat && ev.lng) {
+        document.getElementById('map-section').classList.remove('hidden');
+        document.getElementById('ev-location-text').textContent = ev.location;
+        setTimeout(() => {
+          detailMap = L.map('detail-map').setView([ev.lat, ev.lng], 14);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'© OpenStreetMap' }).addTo(detailMap);
+          L.marker([ev.lat, ev.lng]).addTo(detailMap)
+            .bindPopup(`<b>${ev.name}</b><br>${ev.location}`).openPopup();
+        }, 100);
+      }
+
+      // Organiser
+      document.getElementById('org-name').textContent     = ev.org;
+      document.getElementById('org-avatar').textContent   = ev.org.charAt(0).toUpperCase();
+
+      document.getElementById('loading-state').classList.add('hidden');
+      document.getElementById('main-content').classList.remove('hidden');
+    }
+
+    async function checkTicketStatus() {
+      if (!API.isLoggedIn()) {
+        document.getElementById('book-available').classList.add('hidden');
+        document.getElementById('book-logged-out').classList.remove('hidden');
+        return;
+      }
+      const res = await API.get('/tickets/my');
+      if (res?.success) {
+        const existing = res.tickets.find(t =>
+          String(t.eventId?._id || t.eventId) === eventId && t.status === 'active');
+        if (existing) {
+          document.getElementById('book-available').classList.add('hidden');
+          document.getElementById('book-already').classList.remove('hidden');
+          document.getElementById('view-ticket-btn').href = `/ticket.html?id=${existing._id}`;
+        }
+      }
+    }
+
+    async function bookTicket() {
+      if (!API.isLoggedIn()) { window.location.href = '/login.html'; return; }
+      const btn = document.getElementById('bookBtn');
+      btn.textContent = 'Booking…'; btn.disabled = true;
+
+      const res = await API.post('/tickets/book', { eventId });
+
+      if (res?.success) {
+        // Redirect directly to ticket page
+        window.location.href = `/ticket.html?id=${res.ticket._id}`;
+      } else {
+        alert(res?.message || 'Booking failed. Please try again.');
+        btn.textContent = '🎫 Book Free Ticket'; btn.disabled = false;
+      }
+    }
+
+    function showError() {
+      document.getElementById('loading-state').classList.add('hidden');
+      document.getElementById('error-state').classList.remove('hidden');
+    }
+  </script>
+</body>
+</html>

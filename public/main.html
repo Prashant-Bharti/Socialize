@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Discover Events — Socialize</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family:'Poppins',sans-serif; background:#f8fafc; }
+    .tab-btn { transition:all 0.2s; }
+    .tab-btn.active { background:#4f46e5; color:white; box-shadow:0 4px 12px rgba(79,70,229,0.3); }
+    .event-card { transition: transform 0.25s, box-shadow 0.25s; }
+    .event-card:hover { transform:translateY(-4px); box-shadow:0 16px 32px rgba(0,0,0,0.1); }
+    #map-panel { position:fixed; bottom:20px; right:20px; width:300px; height:260px;
+      border-radius:14px; overflow:hidden; z-index:999;
+      box-shadow:0 10px 30px rgba(0,0,0,0.2); border:3px solid white;
+      transition:all 0.3s ease; }
+    #map-panel.expanded { width:90vw; height:82vh; bottom:5vh; right:5vw; }
+    #map { width:100%; height:calc(100% - 38px); }
+    .recommend-badge { background:linear-gradient(135deg,#818cf8,#c084fc); }
+    @keyframes shimmer { 0%{background-position:-200% 0} 100%{background-position:200% 0} }
+    .skeleton { background:linear-gradient(90deg,#f3f4f6 25%,#e5e7eb 50%,#f3f4f6 75%);
+      background-size:200% 100%; animation:shimmer 1.5s infinite; border-radius:8px; }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- HEADER -->
+  <header class="bg-white shadow-sm sticky top-0 z-50">
+    <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+      <a href="/" class="flex items-center gap-2">
+        <div class="w-9 h-9 bg-indigo-600 rounded-full flex items-center justify-center">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="white" stroke-width="2" class="w-5 h-5" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        </div>
+        <span class="font-bold text-lg tracking-wide text-gray-900">SOCIALIZE</span>
+      </a>
+      <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-gray-600">
+        <a href="/main.html" class="text-indigo-600 font-bold">Discover</a>
+      </nav>
+      <div id="auth-nav" class="flex items-center gap-3"></div>
+    </div>
+  </header>
+
+  <!-- HERO SEARCH BAR -->
+  <div class="bg-gradient-to-r from-indigo-700 to-purple-700 py-10 px-6">
+    <div class="max-w-3xl mx-auto text-center text-white mb-6">
+      <h1 class="text-3xl font-bold mb-1">Find Your Next Experience</h1>
+      <p class="text-indigo-200 text-sm" id="greeting-text">Discover events happening around you.</p>
+    </div>
+    <div class="max-w-3xl mx-auto flex gap-3">
+      <input type="text" id="searchInput" placeholder="🔍 Search events, workshops, concerts…"
+        class="flex-1 px-5 py-3 rounded-xl border-2 border-transparent focus:border-indigo-300 outline-none text-gray-800 bg-white shadow-lg">
+      <button onclick="handleSearch()" class="bg-white text-indigo-700 font-bold px-6 py-3 rounded-xl hover:bg-indigo-50 transition shadow-lg">Search</button>
+    </div>
+    <!-- Quick filters -->
+    <div class="max-w-3xl mx-auto mt-4 flex flex-wrap gap-2 justify-center">
+      <button onclick="locateUser()" class="bg-white/20 backdrop-blur-sm text-white border border-white/30 px-4 py-2 rounded-full text-sm font-medium hover:bg-white/30 transition">📍 Near Me</button>
+      <select id="catFilter" onchange="applyFilters()" class="bg-white/20 backdrop-blur-sm text-white border border-white/30 px-4 py-2 rounded-full text-sm font-medium outline-none">
+        <option value="">All Categories</option>
+        <option value="Music">🎵 Music</option>
+        <option value="Workshop">💻 Workshop</option>
+        <option value="Sports">⚽ Sports</option>
+        <option value="Art">🎨 Art</option>
+        <option value="Business">💼 Business</option>
+        <option value="Festival">🎉 Festival</option>
+        <option value="Education">📚 Education</option>
+      </select>
+      <select id="priceFilter" onchange="applyFilters()" class="bg-white/20 backdrop-blur-sm text-white border border-white/30 px-4 py-2 rounded-full text-sm font-medium outline-none">
+        <option value="">Any Price</option>
+        <option value="free">Free Only</option>
+        <option value="paid">Paid Events</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- TABS + CONTENT -->
+  <div class="max-w-6xl mx-auto px-6 py-8 mb-32">
+    <!-- Tab Buttons -->
+    <div class="flex gap-3 mb-8 bg-white p-2 rounded-2xl shadow-sm border border-gray-100 w-fit">
+      <button id="tab-foryou"  onclick="switchTab('foryou')"  class="tab-btn active px-5 py-2.5 rounded-xl font-semibold text-sm text-gray-600">✨ For You</button>
+      <button id="tab-nearby"  onclick="switchTab('nearby')"  class="tab-btn px-5 py-2.5 rounded-xl font-semibold text-sm text-gray-600">📍 Nearby</button>
+      <button id="tab-all"     onclick="switchTab('all')"     class="tab-btn px-5 py-2.5 rounded-xl font-semibold text-sm text-gray-600">🌐 All Events</button>
+    </div>
+
+    <!-- Events Grid -->
+    <div id="events-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+
+    <!-- Empty state -->
+    <div id="empty-state" class="hidden text-center py-20">
+      <div class="text-5xl mb-4">🔍</div>
+      <h3 class="text-xl font-bold text-gray-700 mb-2">No events found</h3>
+      <p class="text-gray-400" id="empty-msg">Try a different search or tab.</p>
+    </div>
+  </div>
+
+  <!-- MAP PANEL -->
+  <div id="map-panel">
+    <div class="bg-indigo-600 text-white px-4 py-2 flex justify-between items-center text-sm font-semibold h-[38px]">
+      <span>🗺️ Event Map</span>
+      <button onclick="toggleMap()" class="hover:text-indigo-200 transition" id="map-toggle-btn">⛶ Expand</button>
+    </div>
+    <div id="map"></div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script src="/js/api.js"></script>
+  <script>
+    let map, markers = [], activeTab = 'foryou';
+    let userLat = null, userLng = null;
+    let allEventsCache = [], nearbyCache = [], recCache = [];
+
+    // ── Init ────────────────────────────────────────────────
+    document.addEventListener('DOMContentLoaded', async () => {
+      API.buildNav('auth-nav');
+      initMap();
+
+      const user = API.getUser();
+      if (user) {
+        document.getElementById('greeting-text').textContent =
+          `👋 Hey ${user.name.split(' ')[0]}! Here's what we found for you.`;
+        await loadForYou();
+      } else {
+        document.getElementById('greeting-text').textContent = 'Log in to get personalised AI recommendations.';
+        switchTab('all');
+      }
+    });
+
+    // ── Map ─────────────────────────────────────────────────
+    function initMap() {
+      map = L.map('map').setView([26.8, 80.9], 6);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'© OpenStreetMap' }).addTo(map);
+    }
+
+    function toggleMap() {
+      const p = document.getElementById('map-panel');
+      const b = document.getElementById('map-toggle-btn');
+      p.classList.toggle('expanded');
+      b.textContent = p.classList.contains('expanded') ? '✕ Close' : '⛶ Expand';
+      setTimeout(() => map.invalidateSize(), 310);
+    }
+
+    function pinEvent(lat, lng, name, price) {
+      if (!lat || !lng) return;
+      const icon = L.divIcon({
+        className: '', iconSize: [34,34], iconAnchor: [17,34],
+        html: `<div style="background:#4f46e5;color:white;border-radius:50% 50% 50% 0;transform:rotate(-45deg);width:34px;height:34px;display:flex;align-items:center;justify-content:center;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.3)"><span style="transform:rotate(45deg);font-size:14px">${price==='Free'?'🟢':'🟡'}</span></div>`
+      });
+      const m = L.marker([lat,lng],{icon}).addTo(map).bindPopup(`<b>${name}</b><br><small>${price}</small>`);
+      markers.push(m);
+    }
+
+    function clearMapPins() { markers.forEach(m=>map.removeLayer(m)); markers=[]; }
+
+    function pinAllEvents(events) {
+      clearMapPins();
+      events.forEach(e => pinEvent(e.lat, e.lng, e.name, e.price));
+      if (events.length > 0 && events[0].lat) {
+        map.setView([events[0].lat, events[0].lng], 10);
+      }
+    }
+
+    // ── Tabs ────────────────────────────────────────────────
+    function switchTab(tab) {
+      activeTab = tab;
+      ['foryou','nearby','all'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('active', t === tab);
+      });
+      if (tab === 'foryou')  loadForYou();
+      else if (tab === 'nearby') loadNearby();
+      else                   loadAll();
+    }
+
+    // ── For You (AI recommendations) ───────────────────────
+    async function loadForYou() {
+      if (!API.isLoggedIn()) {
+        showEmpty('Log in to see your personalised AI recommendations. <a href="/login.html" class="text-indigo-600 font-bold underline">Log in →</a>');
+        return;
+      }
+      showSkeleton();
+      const res = await API.get('/events/recommendations');
+      if (res?.success) {
+        recCache = res.events;
+        renderEvents(recCache, 'foryou');
+        pinAllEvents(recCache);
+      } else {
+        showEmpty('Could not load recommendations. Try again.');
+      }
+    }
+
+    // ── Nearby ──────────────────────────────────────────────
+    async function loadNearby() {
+      showSkeleton();
+      if (!userLat) {
+        showEmpty('📍 Click "Near Me" above to find events close to you.'); return;
+      }
+      const res = await API.get(`/events/nearby?lat=${userLat}&lng=${userLng}&radius=50`);
+      if (res?.success) { nearbyCache = res.events; renderEvents(nearbyCache, 'nearby'); pinAllEvents(nearbyCache); }
+      else showEmpty('Could not load nearby events.');
+    }
+
+    // ── All Events ──────────────────────────────────────────
+    async function loadAll(search='', category='', price='') {
+      showSkeleton();
+      let qs = '/events?limit=30';
+      if (search)   qs += `&search=${encodeURIComponent(search)}`;
+      if (category) qs += `&category=${encodeURIComponent(category)}`;
+      if (price)    qs += `&price=${price}`;
+      const res = await API.get(qs);
+      if (res?.success) { allEventsCache = res.events; renderEvents(allEventsCache, 'all'); pinAllEvents(allEventsCache); }
+      else showEmpty('Could not load events. Is the server running?');
+    }
+
+    // ── Render event cards ───────────────────────────────────
+    function renderEvents(events, mode) {
+      const grid = document.getElementById('events-grid');
+      const empt = document.getElementById('empty-state');
+      grid.innerHTML = '';
+
+      const upcoming = events.filter(e => new Date(e.datetime) > new Date());
+      if (upcoming.length === 0) { showEmpty('No upcoming events found.'); return; }
+
+      empt.classList.add('hidden');
+      grid.classList.remove('hidden');
+
+      upcoming.forEach(ev => {
+        const isPast     = new Date(ev.datetime) < new Date();
+        const isRec      = ev.isRecommended;
+        const score      = ev._score ? (ev._score * 100).toFixed(0) : null;
+        const dist       = ev._distanceKm;
+        const card = document.createElement('div');
+        card.className = 'event-card bg-white rounded-2xl overflow-hidden shadow-md border border-gray-100 flex flex-col cursor-pointer';
+        card.onclick = () => window.location.href = `/event_detail.html?id=${ev._id}`;
+
+        card.innerHTML = `
+          <div class="relative">
+            <img src="${ev.img || 'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?w=600&auto=format&fit=crop&q=60'}"
+              alt="${ev.name}" class="w-full h-48 object-cover"
+              onerror="this.src='https://images.unsplash.com/photo-1511795409834-ef04bbd61622?w=600&auto=format&fit=crop&q=60'">
+            <div class="absolute top-3 left-3 flex gap-2">
+              ${isRec && mode==='foryou' ? `<span class="recommend-badge text-white text-xs font-bold px-2.5 py-1 rounded-full shadow">✨ For You</span>` : ''}
+              ${score && mode==='foryou' ? `<span class="bg-black/40 backdrop-blur-sm text-white text-xs px-2 py-1 rounded-full">${score}% match</span>` : ''}
+              ${dist != null && mode==='nearby' ? `<span class="bg-black/40 backdrop-blur-sm text-white text-xs px-2 py-1 rounded-full">📍 ${dist}km</span>` : ''}
+            </div>
+            <div class="absolute top-3 right-3">
+              <span class="${ev.price==='Free' ? 'bg-emerald-500' : 'bg-amber-500'} text-white text-xs font-bold px-3 py-1 rounded-full shadow">${ev.price}</span>
+            </div>
+          </div>
+          <div class="p-5 flex flex-col flex-grow">
+            <div class="flex items-start gap-2 mb-2">
+              <span class="text-xl">${API.categoryEmoji(ev.category)}</span>
+              <div>
+                <h3 class="font-bold text-gray-900 text-base leading-tight">${ev.name}</h3>
+                <p class="text-xs text-gray-500 mt-0.5">${ev.org}</p>
+              </div>
+            </div>
+            <p class="text-xs text-gray-500 mb-1">📍 ${ev.location}</p>
+            <p class="text-xs text-gray-500 mb-3">📅 ${API.formatDate(ev.datetime)}</p>
+            ${ev.foodAvailable ? '<p class="text-xs text-green-600 font-medium mb-3">🍕 Food available</p>' : ''}
+            <div class="mt-auto pt-3 border-t border-gray-100">
+              <button onclick="event.stopPropagation();window.location.href='/event_detail.html?id=${ev._id}'"
+                class="w-full bg-indigo-600 text-white font-semibold py-2 rounded-lg hover:bg-indigo-700 transition text-sm">
+                View & Book →
+              </button>
+            </div>
+          </div>`;
+        grid.appendChild(card);
+      });
+    }
+
+    // ── Skeleton loader ─────────────────────────────────────
+    function showSkeleton() {
+      const grid = document.getElementById('events-grid');
+      document.getElementById('empty-state').classList.add('hidden');
+      grid.innerHTML = Array(6).fill(`
+        <div class="bg-white rounded-2xl overflow-hidden shadow-md border border-gray-100">
+          <div class="skeleton w-full h-48"></div>
+          <div class="p-5 space-y-3">
+            <div class="skeleton h-4 w-3/4"></div>
+            <div class="skeleton h-3 w-1/2"></div>
+            <div class="skeleton h-3 w-2/3"></div>
+            <div class="skeleton h-9 w-full mt-4"></div>
+          </div>
+        </div>`).join('');
+    }
+
+    function showEmpty(msg='') {
+      document.getElementById('events-grid').innerHTML = '';
+      const empt = document.getElementById('empty-state');
+      document.getElementById('empty-msg').innerHTML = msg;
+      empt.classList.remove('hidden');
+    }
+
+    // ── Geolocation ─────────────────────────────────────────
+    function locateUser() {
+      if (!navigator.geolocation) { alert('Geolocation not supported.'); return; }
+      navigator.geolocation.getCurrentPosition(pos => {
+        userLat = pos.coords.latitude;
+        userLng = pos.coords.longitude;
+        L.marker([userLat,userLng]).addTo(map)
+          .bindPopup('<b>📍 You are here</b>').openPopup();
+        map.setView([userLat,userLng], 13);
+
+        // Save to profile if logged in
+        if (API.isLoggedIn()) API.put('/auth/profile', { lat:userLat, lng:userLng });
+
+        switchTab('nearby');
+      }, () => alert('Could not get your location. Please allow location access.'));
+    }
+
+    // ── Search & filter ─────────────────────────────────────
+    function handleSearch() {
+      const q = document.getElementById('searchInput').value.trim();
+      const cat = document.getElementById('catFilter').value;
+      const price = document.getElementById('priceFilter').value;
+      loadAll(q, cat, price);
+      switchTabUI('all');
+    }
+
+    function applyFilters() {
+      const cat   = document.getElementById('catFilter').value;
+      const price = document.getElementById('priceFilter').value;
+      const q     = document.getElementById('searchInput').value.trim();
+      loadAll(q, cat, price);
+      switchTabUI('all');
+    }
+
+    function switchTabUI(tab) {
+      activeTab = tab;
+      ['foryou','nearby','all'].forEach(t =>
+        document.getElementById(`tab-${t}`).classList.toggle('active', t===tab));
+    }
+
+    document.getElementById('searchInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') handleSearch();
+    });
+  </script>
+</body>
+</html>

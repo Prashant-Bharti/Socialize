@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your Ticket — Socialize</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family:'Poppins',sans-serif; background:linear-gradient(135deg,#1e1b4b 0%,#312e81 40%,#4f46e5 100%); min-height:100vh; }
+    .ticket {
+      background:white; border-radius:2rem; overflow:hidden; max-width:400px; margin:0 auto;
+      box-shadow:0 30px 80px rgba(0,0,0,0.4);
+      position:relative;
+    }
+    .ticket::before, .ticket::after {
+      content:''; position:absolute; width:32px; height:32px;
+      background:linear-gradient(135deg,#1e1b4b,#4f46e5);
+      border-radius:50%; top:50%; transform:translateY(-50%);
+    }
+    .ticket::before { left:-16px; }
+    .ticket::after  { right:-16px; }
+    .ticket-divider {
+      border: none;
+      border-top: 2px dashed #e5e7eb;
+      margin: 0 24px;
+    }
+    @media print {
+      body { background:white!important; }
+      .no-print { display:none!important; }
+      .ticket { box-shadow:none; max-width:100%; }
+    }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+  <!-- NAV -->
+  <header class="bg-white/10 backdrop-blur-md py-4 px-6 no-print">
+    <div class="max-w-6xl mx-auto flex items-center justify-between">
+      <a href="/" class="flex items-center gap-2">
+        <div class="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="white" stroke-width="2" class="w-4 h-4" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        </div>
+        <span class="text-white font-bold tracking-wide">SOCIALIZE</span>
+      </a>
+      <a href="/profile.html?tab=tickets" class="text-white/80 hover:text-white text-sm font-medium transition">← All Tickets</a>
+    </div>
+  </header>
+
+  <!-- LOADING -->
+  <div id="loading" class="flex-grow flex items-center justify-center text-white text-center animate-pulse">
+    <div><div class="text-4xl mb-3">⏳</div><p>Generating your ticket…</p></div>
+  </div>
+
+  <!-- TICKET DISPLAY -->
+  <div id="ticket-content" class="hidden flex-grow flex flex-col items-center justify-center px-6 py-8">
+
+    <div class="text-center text-white mb-8 no-print">
+      <div class="text-5xl mb-3">🎉</div>
+      <h1 class="text-2xl font-extrabold">You're Confirmed!</h1>
+      <p class="text-indigo-200 mt-1 text-sm">Show this QR code at the venue entrance.</p>
+    </div>
+
+    <!-- THE TICKET -->
+    <div class="ticket w-full" id="ticketCard">
+      <!-- Top: Event Info -->
+      <div class="bg-gradient-to-r from-indigo-700 to-purple-700 p-6 text-white">
+        <div class="text-xs font-bold uppercase tracking-widest text-indigo-200 mb-1">SOCIALIZE TICKET</div>
+        <h2 id="t-event-name" class="text-xl font-extrabold leading-tight mb-2"></h2>
+        <div class="flex items-center gap-2 text-sm text-indigo-200 mb-1">
+          <span>📅</span><span id="t-event-date"></span>
+        </div>
+        <div class="flex items-center gap-2 text-sm text-indigo-200">
+          <span>📍</span><span id="t-event-location"></span>
+        </div>
+      </div>
+
+      <!-- Dashed divider with circles effect -->
+      <hr class="ticket-divider my-0">
+
+      <!-- Middle: QR Code -->
+      <div class="p-6 flex flex-col items-center">
+        <div class="bg-white p-3 rounded-2xl border-4 border-indigo-100 shadow-inner mb-4">
+          <img id="t-qr" src="" alt="QR Code" class="w-52 h-52 object-contain">
+        </div>
+        <p class="text-xs text-gray-400 mb-1">Scan this code at the entrance</p>
+        <code id="t-token" class="text-xs text-indigo-600 font-bold bg-indigo-50 px-3 py-1 rounded-full border border-indigo-100"></code>
+      </div>
+
+      <hr class="ticket-divider my-0">
+
+      <!-- Bottom: Holder Info -->
+      <div class="p-6">
+        <div class="flex justify-between items-start text-sm">
+          <div>
+            <p class="text-xs text-gray-400 font-semibold uppercase tracking-wider mb-1">Ticket Holder</p>
+            <p id="t-user-name" class="font-bold text-gray-900"></p>
+            <p id="t-user-email" class="text-xs text-gray-500 mt-0.5"></p>
+          </div>
+          <div class="text-right">
+            <p class="text-xs text-gray-400 font-semibold uppercase tracking-wider mb-1">Status</p>
+            <span class="bg-emerald-100 text-emerald-700 text-xs font-bold px-3 py-1 rounded-full">✓ CONFIRMED</span>
+          </div>
+        </div>
+        <div class="mt-4 text-center">
+          <p class="text-xs text-gray-300">Issued by Socialize · Ticket ID: <span id="t-id" class="font-mono"></span></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="flex gap-3 mt-8 no-print">
+      <button onclick="downloadTicket()" class="bg-white text-indigo-700 font-bold py-3 px-6 rounded-xl hover:bg-indigo-50 transition shadow-lg text-sm">
+        ⬇️ Download Ticket
+      </button>
+      <button onclick="window.print()" class="bg-white/20 backdrop-blur-sm text-white border border-white/30 font-bold py-3 px-6 rounded-xl hover:bg-white/30 transition text-sm">
+        🖨️ Print
+      </button>
+      <a href="/main.html" class="bg-white/20 backdrop-blur-sm text-white border border-white/30 font-bold py-3 px-6 rounded-xl hover:bg-white/30 transition text-sm">
+        🔍 Find More Events
+      </a>
+    </div>
+
+    <!-- Cancelled ticket state -->
+    <div id="cancelled-note" class="hidden mt-4 bg-red-500/20 border border-red-400/40 rounded-xl p-4 text-center text-white text-sm">
+      ⚠️ This ticket has been cancelled.
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!API.requireAuth()) return;
+
+      const params = new URLSearchParams(window.location.search);
+      const ticketId = params.get('id');
+      if (!ticketId) { window.location.href = '/profile.html'; return; }
+
+      const res = await API.get(`/tickets/${ticketId}`);
+
+      if (!res?.success || !res.ticket) {
+        document.getElementById('loading').innerHTML =
+          '<div class="text-white text-center"><div class="text-4xl mb-3">😕</div><p>Ticket not found.</p><a href="/main.html" class="text-indigo-300 underline">Back to events</a></div>';
+        return;
+      }
+
+      const t = res.ticket;
+
+      document.getElementById('t-event-name').textContent   = t.eventName;
+      document.getElementById('t-event-date').textContent   = API.formatDate(t.eventDate);
+      document.getElementById('t-event-location').textContent = t.eventLocation || '—';
+      document.getElementById('t-user-name').textContent    = t.userName;
+      document.getElementById('t-user-email').textContent   = t.userEmail;
+      document.getElementById('t-token').textContent        = t.ticketToken;
+      document.getElementById('t-id').textContent           = t._id.toString().slice(-8).toUpperCase();
+
+      if (t.qrCode) {
+        document.getElementById('t-qr').src = t.qrCode;
+      } else {
+        document.getElementById('t-qr').alt = 'QR code unavailable';
+      }
+
+      if (t.status === 'cancelled') {
+        document.getElementById('cancelled-note').classList.remove('hidden');
+      }
+
+      document.title = `Ticket: ${t.eventName} — Socialize`;
+      document.getElementById('loading').classList.add('hidden');
+      document.getElementById('ticket-content').classList.remove('hidden');
+    });
+
+    // Download as PNG using canvas
+    async function downloadTicket() {
+      const qrSrc = document.getElementById('t-qr').src;
+      const eventName = document.getElementById('t-event-name').textContent;
+      const eventDate = document.getElementById('t-event-date').textContent;
+      const userName  = document.getElementById('t-user-name').textContent;
+      const token     = document.getElementById('t-token').textContent;
+
+      const canvas  = document.createElement('canvas');
+      canvas.width  = 600;
+      canvas.height = 800;
+      const ctx = canvas.getContext('2d');
+
+      // Background gradient
+      const grad = ctx.createLinearGradient(0, 0, 600, 300);
+      grad.addColorStop(0, '#312e81');
+      grad.addColorStop(1, '#4f46e5');
+      ctx.fillStyle = grad;
+      ctx.roundRect(0, 0, 600, 800, 24);
+      ctx.fill();
+
+      // White card
+      ctx.fillStyle = 'white';
+      ctx.roundRect(20, 180, 560, 600, 20);
+      ctx.fill();
+
+      // Title
+      ctx.fillStyle = 'white';
+      ctx.font = 'bold 28px Poppins, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(eventName.length > 30 ? eventName.slice(0,30)+'…' : eventName, 300, 100);
+      ctx.font = '16px Poppins, sans-serif';
+      ctx.fillStyle = '#c7d2fe';
+      ctx.fillText(eventDate, 300, 135);
+      ctx.fillText(userName, 300, 160);
+
+      // QR Code
+      const qrImg = new Image();
+      qrImg.crossOrigin = 'anonymous';
+      qrImg.onload = () => {
+        ctx.drawImage(qrImg, 150, 210, 300, 300);
+
+        // Token
+        ctx.fillStyle = '#4f46e5';
+        ctx.font = 'bold 14px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(token, 300, 560);
+
+        // Footer
+        ctx.fillStyle = '#9ca3af';
+        ctx.font = '12px Poppins, sans-serif';
+        ctx.fillText('Verified by Socialize — Show at entry', 300, 720);
+
+        const link = document.createElement('a');
+        link.download = `socialize-ticket-${token}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      };
+      qrImg.src = qrSrc;
+    }
+  </script>
+</body>
+</html>
